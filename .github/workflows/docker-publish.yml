@@ -36,7 +36,7 @@ jobs:
 
       - name: Docker metadata for backend
         id: backend_meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}/backend
           tags: |
@@ -55,7 +55,7 @@ jobs:
 
       - name: Docker metadata for frontend
         id: frontend_meta
-        uses: docker/metadata-action@v5
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/${{ github.repository }}/frontend
           tags: |
