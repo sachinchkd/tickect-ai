@@ -1,0 +1,91 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+  workflow_dispatch:
+    inputs:
+      tag_name:
+        description: 'Release tag, for example v1.0.0'
+        required: true
+        type: string
+      prerelease:
+        description: 'Mark as pre-release'
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  validate:
+    name: Validate Before Release
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install and test backend
+        working-directory: backend
+        run: |
+          npm install
+          npm test
+        env:
+          NODE_ENV: test
+          AI_PROVIDER: mock
+          JWT_SECRET: test_jwt_secret_for_release_only
+
+      - name: Install and build frontend
+        working-directory: frontend
+        run: |
+          npm install
+          npm run build
+        env:
+          VITE_API_URL: http://localhost:5000
+
+  create-release:
+    name: Create GitHub Release
+    runs-on: ubuntu-latest
+    needs: validate
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG_NAME: ${{ inputs.tag_name || github.ref_name }}
+      PRERELEASE_FLAG: ${{ inputs.prerelease && '--prerelease' || '' }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Package source code
+        run: |
+          mkdir -p release
+          zip -r release/ai-supporthub-${TAG_NAME}.zip . \
+            -x '.git/*' \
+            -x 'node_modules/*' \
+            -x 'backend/node_modules/*' \
+            -x 'frontend/node_modules/*' \
+            -x 'backend/.env' \
+            -x 'frontend/.env' \
+            -x '*.log'
+
+      - name: Create release
+        run: |
+          gh release create "$TAG_NAME" \
+            release/ai-supporthub-${TAG_NAME}.zip \
+            --title "AI SupportHub ${TAG_NAME}" \
+            --target "$GITHUB_SHA" \
+            --generate-notes \
+            $PRERELEASE_FLAG

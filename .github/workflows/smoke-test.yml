@@ -1,0 +1,44 @@
+name: Smoke Test Deployed App
+
+on:
+  workflow_dispatch:
+    inputs:
+      backend_url:
+        description: 'Backend base URL, for example https://ai-supporthub-api.onrender.com'
+        required: false
+        type: string
+      frontend_url:
+        description: 'Frontend URL, for example https://ai-supporthub.vercel.app'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  smoke-test:
+    name: Smoke Test Backend and Frontend
+    runs-on: ubuntu-latest
+
+    env:
+      BACKEND_URL: ${{ inputs.backend_url || secrets.BACKEND_URL }}
+      FRONTEND_URL: ${{ inputs.frontend_url || secrets.FRONTEND_URL }}
+
+    steps:
+      - name: Validate backend health endpoint
+        if: env.BACKEND_URL != ''
+        run: |
+          echo "Checking $BACKEND_URL/health"
+          curl -fsS "$BACKEND_URL/health"
+
+      - name: Validate frontend availability
+        if: env.FRONTEND_URL != ''
+        run: |
+          echo "Checking $FRONTEND_URL"
+          curl -fsSI "$FRONTEND_URL" | head -20
+
+      - name: Show missing URL message
+        if: env.BACKEND_URL == '' && env.FRONTEND_URL == ''
+        run: |
+          echo "No URLs provided. Add BACKEND_URL and FRONTEND_URL secrets or pass workflow inputs."
+          exit 1
